@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>TOHKAI • คำนวณต้นทุน & ราคาขาย (250/300/350%) + SC/VAT</title>
+  <style>
+    :root{
+      --bg:#f7f8fb;
+      --panel:#ffffff;
+      --ink:#0a1029;
+      --muted:#60708a;
+      --navy:#202a6b;   /* Tohkai navy */
+      --red:#e21d2f;    /* Tohkai red */
+      --border:#e6e9f0;
+      --success:#16a34a;
+      --tier2:#0ea5c6;
+      --tier3:#7c3aed;
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{
+      margin:0;background:var(--bg);color:var(--ink);
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, "Noto Sans Thai", "Helvetica Neue", Arial;
+      line-height:1.55;
+    }
+    .wrap{max-width:1100px;margin:28px auto;padding:0 16px;}
+    /* --- Brand bar (ใส่โลโก้ได้โดยแก้ src ด้านล่าง) --- */
+    .brand{
+      display:flex;align-items:center;gap:16px;padding:14px 16px;background:#fff;
+      border:1px solid var(--border);border-radius:16px;box-shadow:0 8px 24px rgba(32,42,107,.08);
+    }
+    .brand img{width:72px;height:72px;object-fit:contain;border-radius:8px;border:2px solid var(--navy);}
+    .brand .title{display:flex;flex-direction:column;gap:2px}
+    .brand .title .h{font-size:20px;font-weight:800;color:var(--navy);letter-spacing:.3px}
+    .brand .title .s{font-size:12px;color:var(--muted)}
+
+    .panel{background:var(--panel);border:1px solid var(--border);border-radius:16px;box-shadow:0 10px 24px rgba(15,23,42,.06);overflow:hidden;margin-top:16px;}
+    .grid{display:grid;gap:16px;grid-template-columns:1fr}
+    @media (min-width: 980px){ .grid{ grid-template-columns: 1.05fr .95fr; } }
+    .block{padding:18px}
+    .block + .block{border-top:1px solid var(--border)}
+    .label{display:block;font-weight:700;margin-bottom:6px}
+    .row{display:grid;grid-template-columns:1fr 160px;gap:12px;align-items:end;margin-bottom:12px}
+    input[type="number"], select{
+      width:100%;padding:12px 14px;border:1px solid var(--border);border-radius:10px;background:#fff;font-size:16px;outline:none;
+    }
+    input[type="number"]:focus, select:focus{border-color:var(--navy);box-shadow:0 0 0 3px rgba(32,42,107,.12)}
+    .unit{display:flex;align-items:center;justify-content:center;border:1px solid var(--border);border-radius:10px;padding:10px;font-size:14px;color:var(--muted);background:#fcfdff;min-height:46px}
+    .controls{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+    button{
+      appearance:none;border:1px solid var(--navy);background:var(--navy);color:#fff;
+      padding:10px 14px;border-radius:10px;font-weight:700;cursor:pointer;transition:.15s;font-size:14px
+    }
+    button.secondary{background:#fff;color:var(--navy)}
+    button.ghost{background:#fff;color:var(--ink);border-color:var(--border)}
+    button:hover{filter:brightness(.98)}
+
+    .result{background:#f8fafc;border:1px dashed var(--border);border-radius:12px;padding:14px}
+    .result h2{margin:0 0 6px;font-size:18px;color:var(--navy)}
+    .prices{display:grid;grid-template-columns:1fr;gap:12px;margin:10px 0}
+    @media (min-width:760px){.prices{grid-template-columns:repeat(3,1fr)}}
+    .card{border:1px solid var(--border);border-radius:12px;background:#fff;padding:12px}
+    .card h3{margin:0 0 4px;font-size:14px;color:var(--muted);letter-spacing:.2px}
+    .pv{font-size:clamp(22px,3.2vw,34px);font-weight:800;margin:2px 0 8px}
+    .p250 .pv{color:var(--tier2)}
+    .p300 .pv{color:var(--tier3)}
+    .p350 .pv{color:var(--success)}
+    .kpis{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+    .kpis .mini{border:1px solid var(--border);border-radius:10px;padding:10px;background:#fff}
+    .mini .t{font-size:12px;color:var(--muted)}
+    .mini .v{font-size:16px;font-weight:700}
+    table.tot{width:100%;border-collapse:separate;border-spacing:0 8px}
+    table.tot th{font-size:12px;color:var(--muted);text-align:left;font-weight:700}
+    table.tot td{font-size:14px;font-weight:700}
+    .r{text-align:right}
+    .warn{color:#b45309;font-size:12px;margin-top:6px}
+    .note{font-size:12px;color:var(--muted)}
+    .divider{height:4px;background:linear-gradient(90deg,var(--navy),var(--red));border-radius:4px;margin-top:10px}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="brand">
+      <!-- เปลี่ยน src ให้เป็นพาธโลโก้ของคุณ เช่น src="tohkai-logo.png" -->
+      <img src="tohkai-logo.png" />
+      <div class="title">
+        <div class="h">TOHKAI — Cost & Price Calculator</div>
+        <div class="s">คำนวณราคาขาย x250% / x300% / x350% พร้อม Service 10% และ VAT 7%</div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="block"><div class="divider"></div></div>
+      <div class="block grid">
+        <!-- Inputs -->
+        <section>
+          <div>
+            <label class="label" for="costPerKg">ราคาต้นทุนต่อกิโล (บาท/กก.)</label>
+            <div class="row">
+              <input id="costPerKg" type="number" min="0" step="0.01" placeholder="เช่น 2100" />
+              <div class="unit">บาท/กก.</div>
+            </div>
+          </div>
+
+          <div>
+            <label class="label" for="weightG">น้ำหนักต่อหนึ่งเสิร์ฟ (กรัม)</label>
+            <div class="row">
+              <input id="weightG" type="number" min="1" step="1" placeholder="เช่น 80" />
+              <div class="unit">กรัม</div>
+            </div>
+          </div>
+
+          <div>
+            <label class="label" for="yieldPct">Yield ใช้ได้ (%) <span style="color:#6b7280;font-weight:400">(เว้นว่าง = 100%)</span></label>
+            <div class="row">
+              <input id="yieldPct" type="number" min="0" max="100" step="0.1" placeholder="เช่น 85" />
+              <div class="unit">%</div>
+            </div>
+          </div>
+
+          <!-- SC/VAT ถูกกำหนดตามโจทย์: 10% และ 7% -->
+          <div class="row">
+            <div>
+              <label class="label">Service Charge (%)</label>
+              <input type="number" value="10" disabled />
+            </div>
+            <div class="unit">คงที่ 10%</div>
+          </div>
+          <div class="row">
+            <div>
+              <label class="label">VAT (%)</label>
+              <input type="number" value="7" disabled />
+            </div>
+            <div class="unit">คงที่ 7%</div>
+          </div>
+
+          <div class="controls">
+            <button id="calcBtn">คำนวณ</button>
+            <button id="resetBtn" class="secondary">ล้างค่า</button>
+            <button id="copyBtn" class="ghost">คัดลอกผลลัพธ์</button>
+          </div>
+        </section>
+
+        <!-- Results -->
+        <section>
+          <div class="result">
+            <h2>ผลลัพธ์</h2>
+
+            <div class="kpis">
+              <div class="mini">
+                <div class="t">ต้นทุนต่อกรัม (ก่อน Yield)</div>
+                <div class="v" id="cpg">—</div>
+              </div>
+              <div class="mini">
+                <div class="t">Yield ที่ใช้คำนวณ</div>
+                <div class="v" id="yieldUsed">—</div>
+              </div>
+              <div class="mini">
+                <div class="t">ต้นทุนต่อกรัม (หลัง Yield)</div>
+                <div class="v" id="effCpg">—</div>
+              </div>
+              <div class="mini">
+                <div class="t">ต้นทุนต่อเสิร์ฟ</div>
+                <div class="v" id="cps">—</div>
+              </div>
+            </div>
+
+            <div class="prices">
+              <div class="card p250">
+                <h3>ราคาขาย (x 250%)</h3>
+                <div class="pv" id="p250">—</div>
+                <table class="tot">
+                  <tr><th>Service (10%)</th><td class="r" id="p250_svc">—</td></tr>
+                  <tr><th>VAT 7%</th><td class="r" id="p250_vat">—</td></tr>
+                  <tr><th>รวมสุทธิ</th><td class="r" id="p250_total">—</td></tr>
+                </table>
+              </div>
+              <div class="card p300">
+                <h3>ราคาขาย (x 300%)</h3>
+                <div class="pv" id="p300">—</div>
+                <table class="tot">
+                  <tr><th>Service (10%)</th><td class="r" id="p300_svc">—</td></tr>
+                  <tr><th>VAT 7%</th><td class="r" id="p300_vat">—</td></tr>
+                  <tr><th>รวมสุทธิ</th><td class="r" id="p300_total">—</td></tr>
+                </table>
+              </div>
+              <div class="card p350">
+                <h3>ราคาขาย (x 350%)</h3>
+                <div class="pv" id="p350">—</div>
+                <table class="tot">
+                  <tr><th>Service (10%)</th><td class="r" id="p350_svc">—</td></tr>
+                  <tr><th>VAT 7%</th><td class="r" id="p350_vat">—</td></tr>
+                  <tr><th>รวมสุทธิ</th><td class="r" id="p350_total">—</td></tr>
+                </table>
+              </div>
+            </div>
+
+            <div class="note">
+              สูตร: ต้นทุน/กรัม = ราคาต่อกก. ÷ 1000 → ต้นทุน/กรัม(หลัง Yield) = ต้นทุน/กรัม ÷ (Yield/100) →
+              ต้นทุน/เสิร์ฟ = ต้นทุน/กรัม(หลัง Yield) × น้ำหนัก(กรัม) →
+              ราคาขายพื้นฐาน = ต้นทุน/เสิร์ฟ × (2.5, 3.0, 3.5) →
+              Service = ราคาขายพื้นฐาน × 10% →
+              VAT = (ราคาขายพื้นฐาน + Service) × 7% →
+              รวมสุทธิ = ราคาขายพื้นฐาน + Service + VAT
+            </div>
+            <div id="warn" class="warn"></div>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const $ = (s)=>document.querySelector(s);
+    const nfTHB = new Intl.NumberFormat('th-TH', { style:'currency', currency:'THB', minimumFractionDigits:2, maximumFractionDigits:2 });
+    const nfNum = new Intl.NumberFormat('th-TH', { minimumFractionDigits:1, maximumFractionDigits:1 });
+
+    const costPerKgEl = $('#costPerKg');
+    const weightGEl = $('#weightG');
+    const yieldPctEl = $('#yieldPct');
+
+    const cpgEl = $('#cpg');
+    const effCpgEl = $('#effCpg');
+    const cpsEl = $('#cps');
+    const yieldUsedEl = $('#yieldUsed');
+    const warnEl = $('#warn');
+
+    const ids = ['p250','p300','p350'];
+    const mults = { p250:2.5, p300:3.0, p350:3.5 };
+
+    function calc(){
+      warnEl.textContent = '';
+
+      const costPerKg = parseFloat(costPerKgEl.value);
+      const weightG = parseFloat(weightGEl.value);
+      let yieldPct = parseFloat(yieldPctEl.value);
+
+      if(!isFinite(costPerKg) || costPerKg < 0){ warnEl.textContent='กรุณาใส่ราคาต้นทุนต่อกิโลให้ถูกต้อง (≥ 0)'; return; }
+      if(!isFinite(weightG) || weightG <= 0){ warnEl.textContent='กรุณาใส่น้ำหนักต่อเสิร์ฟ (กรัม) ให้ถูกต้อง (> 0)'; return; }
+      if(!isFinite(yieldPct)) yieldPct = 100;
+      if(yieldPct <= 0){ warnEl.textContent='Yield ต้องมากกว่า 0%'; return; }
+      if(yieldPct > 100){ warnEl.textContent='Yield > 100% ไม่สมเหตุสมผล ระบบจะใช้ 100%'; yieldPct = 100; }
+
+      const yieldFrac = yieldPct/100;
+      const cpg = costPerKg / 1000;            // THB per gram before yield
+      const effCpg = cpg / yieldFrac;          // THB per gram after yield
+      const cps = effCpg * weightG;            // THB per serve
+
+      cpgEl.textContent = nfTHB.format(cpg);
+      effCpgEl.textContent = nfTHB.format(effCpg);
+      cpsEl.textContent = nfTHB.format(cps);
+      yieldUsedEl.textContent = nfNum.format(yieldPct) + ' %';
+
+      // Fixed rates from requirement
+      const scRate = 0.10;
+      const vatRate = 0.07;
+
+      for(const id of ids){
+        const base = cps * mults[id];
+        const svc = base * scRate;
+        const vat = (base + svc) * vatRate;
+        const total = base + svc + vat;
+        document.getElementById(id).textContent = nfTHB.format(base);
+        document.getElementById(id + '_svc').textContent = nfTHB.format(svc);
+        document.getElementById(id + '_vat').textContent = nfTHB.format(vat);
+        document.getElementById(id + '_total').textContent = nfTHB.format(total);
+      }
+    }
+
+    function resetAll(){
+      costPerKgEl.value=''; weightGEl.value=''; yieldPctEl.value='';
+      cpgEl.textContent = effCpgEl.textContent = cpsEl.textContent = yieldUsedEl.textContent = '—';
+      ids.forEach(id=>{
+        document.getElementById(id).textContent='—';
+        document.getElementById(id+'_svc').textContent='—';
+        document.getElementById(id+'_vat').textContent='—';
+        document.getElementById(id+'_total').textContent='—';
+      });
+      warnEl.textContent=''; costPerKgEl.focus();
+    }
+
+    function copyResult(){
+      const lines = [];
+      lines.push('TOHKAI Cost & Price Calculator');
+      lines.push('ราคาต้นทุนต่อกก.: ' + (costPerKgEl.value || '-') + ' บาท');
+      lines.push('น้ำหนักต่อเสิร์ฟ: ' + (weightGEl.value || '-') + ' กรัม');
+      lines.push('Yield: ' + (yieldPctEl.value || '100') + ' %');
+      lines.push('ต้นทุน/กรัม (ก่อน Yield): ' + cpgEl.textContent);
+      lines.push('ต้นทุน/กรัม (หลัง Yield): ' + effCpgEl.textContent);
+      lines.push('ต้นทุน/เสิร์ฟ: ' + cpsEl.textContent);
+      lines.push('x250% ราคา: ' + document.getElementById('p250').textContent + ' | Service: ' + document.getElementById('p250_svc').textContent + ' | VAT: ' + document.getElementById('p250_vat').textContent + ' | รวม: ' + document.getElementById('p250_total').textContent);
+      lines.push('x300% ราคา: ' + document.getElementById('p300').textContent + ' | Service: ' + document.getElementById('p300_svc').textContent + ' | VAT: ' + document.getElementById('p300_vat').textContent + ' | รวม: ' + document.getElementById('p300_total').textContent);
+      lines.push('x350% ราคา: ' + document.getElementById('p350').textContent + ' | Service: ' + document.getElementById('p350_svc').textContent + ' | VAT: ' + document.getElementById('p350_vat').textContent + ' | รวม: ' + document.getElementById('p350_total').textContent);
+      const text = lines.join('\n');
+      navigator.clipboard.writeText(text).then(()=>{}).catch(()=>{});
+    }
+
+    document.getElementById('calcBtn').addEventListener('click', calc);
+    document.getElementById('resetBtn').addEventListener('click', resetAll);
+    document.getElementById('copyBtn').addEventListener('click', copyResult);
+
+    // คำนวณอัตโนมัติเมื่อกรอก
+    ['input','change'].forEach(evt=>{
+      costPerKgEl.addEventListener(evt, calc);
+      weightGEl.addEventListener(evt, calc);
+      yieldPctEl.addEventListener(evt, calc);
+    });
+  </script>
+</body>
+</html>
